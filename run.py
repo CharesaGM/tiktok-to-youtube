@@ -7,7 +7,7 @@ V = "vault"
 DATA = ["catalogue.json", "uploaded.json", "pinned.json", "audit.json", "stats_snapshot.json", "shorts.json"]
 JOBS = {"transfer": "transfer.py", "audit": "audit.py", "recheck": "recheck.py",
         "fixaudio": "fixaudio.py", "stats": "stats.py", "report": "report.py",
-        "reclip": "reclip.py"}
+        "reclip": "reclip.py", "recent": "recent.py"}
 
 
 def unlock():
@@ -32,7 +32,40 @@ def lock(files):
         open(enc, "wb").write(F.encrypt(data))
 
 
+def merge_and_push():
+    """Save this run's data on top of whatever other runs saved meanwhile, merging instead of conflicting."""
+    import json, subprocess
+    mine = {f: json.load(open(f)) for f in DATA if os.path.exists(f)}
+    extra = glob.glob("reports/*.md") + glob.glob("logs/*.log")
+    for attempt in range(5):
+        subprocess.run(["git", "fetch", "-q", "origin", "main"], check=True)
+        subprocess.run(["git", "reset", "-q", "--hard", "origin/main"], check=True)
+        for f, local in mine.items():
+            enc = f"{V}/{f}.enc"
+            remote = json.loads(F.decrypt(open(enc, "rb").read())) if os.path.exists(enc) else None
+            if isinstance(local, dict) and isinstance(remote, dict):
+                merged = {**remote, **local}
+            elif f == "catalogue.json" and isinstance(remote, list):
+                by_id = {c["id"]: c for c in remote}
+                by_id.update({c["id"]: c for c in local})
+                merged = list(by_id.values())
+            else:
+                merged = local
+            json.dump(merged, open(f, "w"), indent=1, ensure_ascii=False)
+        lock(list(mine) + extra)
+        subprocess.run(["git", "add", V], check=True)
+        if subprocess.run(["git", "diff", "--cached", "--quiet"]).returncode == 0:
+            return
+        subprocess.run(["git", "commit", "-q", "-m", "Progress update"], check=True)
+        if subprocess.run(["git", "push", "-q", "origin", "HEAD:main"]).returncode == 0:
+            return
+    sys.exit("could not save progress")
+
+
 mode = sys.argv[1] if len(sys.argv) > 1 else "transfer"
+if mode == "save":
+    merge_and_push()
+    sys.exit(0)
 unlock()
 buf, code = io.StringIO(), 0
 with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
