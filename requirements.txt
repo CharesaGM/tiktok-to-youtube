@@ -1,0 +1,8 @@
+yt-dlp[default,curl-cffi]
+requests
+Pillow
+google-api-python-client
+google-auth
+google-auth-httplib2
+cryptography
+faster-whisper

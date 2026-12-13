@@ -1,0 +1,44 @@
+name: Hot Takes Facebook mirror
+
+on:
+  schedule:
+    - cron: '23 5 * * *'   # once a day: queues the next 10 Facebook posts (8am-10pm UK)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: hottakes-facebook
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+      - name: Install tools
+        run: |
+          which ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+          pip install 'yt-dlp[default,curl-cffi]' requests cryptography
+      - name: Queue Facebook posts
+        env:
+          VAULT_KEY: ${{ secrets.VAULT_KEY }}
+          TIKTOK_COOKIES: ${{ secrets.TIKTOK_COOKIES }}
+          UPLOAD_POST_API_KEY: ${{ secrets.UPLOAD_POST_API_KEY }}
+          HOTTAKES_UPLOAD_POST_USER: ${{ secrets.HOTTAKES_UPLOAD_POST_USER }}
+          HOTTAKES_FB_PAGE_ID: ${{ secrets.HOTTAKES_FB_PAGE_ID }}
+        run: python run.py facebook
+      - name: Save progress
+        if: always()
+        env:
+          VAULT_KEY: ${{ secrets.VAULT_KEY }}
+        run: |
+          git config user.name "transfer-bot"
+          git config user.email "transfer-bot@users.noreply.github.com"
+          python run.py save
