@@ -1,0 +1,51 @@
+name: One-off private code install (self-deleting)
+on:
+  push:
+    paths: ['.github/workflows/codeinstall.yml', '.github/inbox/**']
+permissions:
+  contents: write
+concurrency:
+  group: tiktok-to-youtube
+  cancel-in-progress: false
+jobs:
+  install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q cryptography
+      - name: Step 1 (make a one-off key) or step 2 (install the sealed update into the vault)
+        env:
+          VAULT_KEY: ${{ secrets.VAULT_KEY }}
+        run: |
+          git config user.name "transfer-bot"; git config user.email "transfer-bot@users.noreply.github.com"
+          python - <<'PY'
+          import base64, glob, hashlib, os, subprocess
+          from cryptography.fernet import Fernet
+          F = Fernet(base64.urlsafe_b64encode(hashlib.sha256(os.environ["VAULT_KEY"].encode()).digest()))
+          sh = lambda *a: subprocess.run(a, check=True)
+          if not glob.glob(".github/inbox/*.bin"):
+              sh("openssl", "genrsa", "-out", "/tmp/p.pem", "3072")
+              sh("openssl", "rsa", "-in", "/tmp/p.pem", "-pubout", "-out", ".github/install_pub.pem")
+              open(".github/install_priv.enc", "wb").write(F.encrypt(open("/tmp/p.pem", "rb").read()))
+              sh("git", "add", ".github/install_pub.pem", ".github/install_priv.enc")
+              msg = "One-off install key (private half locked with the vault key)"
+          else:
+              open("/tmp/p.pem", "wb").write(F.decrypt(open(".github/install_priv.enc", "rb").read()))
+              for b in glob.glob(".github/inbox/*.bin"):
+                  name = os.path.basename(b)[:-4]
+                  sh("openssl", "pkeyutl", "-decrypt", "-inkey", "/tmp/p.pem", "-in", b[:-4] + ".key", "-out", "/tmp/k.bin")
+                  sh("openssl", "enc", "-d", "-aes-256-cbc", "-pbkdf2", "-in", b, "-out", "/tmp/" + name, "-pass", "file:/tmp/k.bin")
+                  compile(open("/tmp/" + name).read(), name, "exec")
+                  open(f"vault/{name}.enc", "wb").write(F.encrypt(open("/tmp/" + name, "rb").read()))
+                  print("installed", name)
+              sh("git", "rm", "-q", "-r", ".github/inbox", ".github/install_pub.pem", ".github/install_priv.enc",
+                 ".github/workflows/codeinstall.yml")
+              sh("git", "add", "vault")
+              msg = "Code update (encrypted)"
+          sh("git", "commit", "-q", "-m", msg)
+          for i in range(5):
+              if subprocess.run(["git", "pull", "-q", "--rebase", "origin", "main"]).returncode == 0 and \
+                 subprocess.run(["git", "push", "-q", "origin", "HEAD:main"]).returncode == 0:
+                  break
+          PY

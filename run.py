@@ -5,7 +5,7 @@ seed = os.environ["VAULT_KEY"]
 F = Fernet(base64.urlsafe_b64encode(hashlib.sha256(seed.encode()).digest()))
 V = "vault"
 DATA = ["catalogue.json", "uploaded.json", "pinned.json", "audit.json", "stats_snapshot.json", "shorts.json",
-        "facebook.json"]
+        "facebook.json", "limit.json"]
 JOBS = {"transfer": "transfer.py", "audit": "audit.py", "recheck": "recheck.py",
         "fixaudio": "fixaudio.py", "stats": "stats.py", "report": "report.py",
         "reclip": "reclip.py", "recent": "recent.py", "facebook": "facebook.py"}
