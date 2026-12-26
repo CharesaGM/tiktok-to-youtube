@@ -51,7 +51,8 @@ try:
     r = requests.post("https://api.anthropic.com/v1/messages", timeout=120, headers={
         "x-api-key": os.environ["ANTHROPIC_API_KEY"], "anthropic-version": "2023-06-01", "content-type": "application/json"},
         json={"model": "claude-sonnet-5-5", "max_tokens": 5, "messages": [{"role": "user", "content": content}]})
-    ans = r.json()["content"][0]["text"].strip().upper()[:1]
+    m = re.search(r"\b([AB])\b", r.json()["content"][0]["text"].upper())
+    ans = m.group(1) if m else "B"
     tr = {"A": "transpose=1", "B": "transpose=2"}[ans]
     say(f"Upright direction: {'clockwise' if ans == 'A' else 'anticlockwise'}")
 
