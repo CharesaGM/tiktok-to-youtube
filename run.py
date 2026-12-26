@@ -8,7 +8,7 @@ DATA = ["catalogue.json", "uploaded.json", "pinned.json", "audit.json", "stats_s
         "facebook.json", "limit.json"]
 JOBS = {"transfer": "transfer.py", "audit": "audit.py", "recheck": "recheck.py",
         "fixaudio": "fixaudio.py", "stats": "stats.py", "report": "report.py",
-        "reclip": "reclip.py", "recent": "recent.py", "facebook": "facebook.py"}
+        "reclip": "reclip.py", "recent": "recent.py", "facebook": "facebook.py", "rotate": "rotate.py"}
 
 
 def unlock():
