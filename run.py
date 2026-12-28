@@ -79,7 +79,23 @@ if mode == "lockcode":
         subprocess.run(["git", "push", "-q", "origin", "HEAD:main"], check=True)
     print(f"Locked {len(fresh)} code file(s).")
     sys.exit(0)
+if mode == "rekey":
+    # Re-encrypt the whole vault with a new key (VAULT_KEY_NEW), then the old key can be retired.
+    import subprocess
+    N = Fernet(base64.urlsafe_b64encode(hashlib.sha256(os.environ["VAULT_KEY_NEW"].encode()).digest()))
+    files = glob.glob(f"{V}/**/*.enc", recursive=True)
+    for p in files:
+        open(p, "wb").write(N.encrypt(F.decrypt(open(p, "rb").read())))
+    open(".rekeyed", "w").write("1")
+    subprocess.run(["git", "add", V], check=True)
+    subprocess.run(["git", "-c", "user.name=transfer-bot", "-c", "user.email=transfer-bot@users.noreply.github.com",
+                    "commit", "-q", "-m", "Code update (encrypted)"], check=True)
+    subprocess.run(["git", "push", "-q", "origin", "HEAD:main"], check=True)
+    print(f"Re-keyed {len(files)} files.")
+    sys.exit(0)
 if mode == "save":
+    if os.path.exists(".rekeyed"):
+        sys.exit(0)
     merge_and_push()
     sys.exit(0)
 unlock()
